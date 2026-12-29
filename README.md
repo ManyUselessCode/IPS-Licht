@@ -13,10 +13,11 @@ Symcon-Modul für Licht mit KNX. Eine Instanz steuert eine Lampengruppe.
 
 ## Dimmen
 
-Lampen dürfen eine Instanz "Dimmen" (KNX DPT 5.001) haben. Sie folgen dann der gemeinsamen Helligkeit einer Instanz **Dimmgruppe**:
+Lampen dürfen eine Instanz "Dimmen" (KNX DPT 5.001) haben. Sie werden dann gemeinsam von einer Instanz **Dimmgruppe** gedimmt:
 
-- Die Helligkeit geht von 1 bis 100 %. Je Lampe wird sie auf den Bereich von der dunkelsten bis zur hellsten Stufe umgerechnet. Läuft eine Lampe umgekehrt, ist die dunkelste Stufe die größere Zahl.
-- Eine Wippe dimmt alle Lampen, die an sind. Eine später eingeschaltete Lampe übernimmt die Helligkeit. Drei Sekunden, nachdem alle Lampen aus sind, gilt wieder der Startwert.
+- Jede Lampe hat eine Helligkeit von 1 bis 100 % und einen eigenen Startwert. Je Lampe wird sie auf den Bereich von der dunkelsten bis zur hellsten Stufe umgerechnet. Läuft eine Lampe umgekehrt, ist die dunkelste Stufe die größere Zahl.
+- Eine Wippe macht jede Lampe, die an ist, von ihrer eigenen Helligkeit aus heller oder dunkler. Eine später eingeschaltete Lampe übernimmt die Helligkeit der hellsten. Drei Sekunden, nachdem alle Lampen aus sind, gelten wieder die Startwerte.
+- Der Regler "Helligkeit" stellt alle Lampen, die an sind, auf denselben Wert.
 - "Schaltaktor davor": Der Dimmwert allein schaltet die Lampe nicht ein. Der Dimmer bekommt ihn dann auch bei ausgeschalteter Lampe.
 - "Hell starten": Die Lampe geht mit der hellsten Stufe an und wird nach zwei Sekunden gedimmt, für LEDs, die gedimmt nicht anspringen.
 - Stimmung: Eine Taste stellt die dunkelste Stufe ein, schaltet die Lampen mit "Stimmung" ein und alle anderen aus.

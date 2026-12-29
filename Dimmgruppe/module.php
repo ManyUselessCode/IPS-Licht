@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Gemeinsame Helligkeit für mehrere Licht-Instanzen: Eine Wippe verstellt sie, alle Lampen, die an sind,
- * folgen ihr, und eine später eingeschaltete Lampe übernimmt sie. Waren alle Lampen aus, gilt wieder der
- * Startwert. Eine Taste stellt die Lichtstimmung ein: dunkelste Stufe, an bleiben nur die Lampen mit "Stimmung".
+ * Dimmt mehrere Licht-Instanzen gemeinsam: Eine Wippe macht jede Lampe, die an ist, von ihrer eigenen
+ * Helligkeit aus heller oder dunkler. "Helligkeit" ist die der hellsten Lampe, eine später eingeschaltete
+ * übernimmt sie. Waren alle Lampen aus, starten sie wieder mit ihren Startwerten. Eine Taste stellt die Lichtstimmung ein: dunkelste Stufe, an bleiben nur die Lampen mit "Stimmung".
  */
 class Dimmgruppe extends IPSModule
 {
@@ -27,7 +27,6 @@ class Dimmgruppe extends IPSModule
         $this->RegisterPropertyString('LedsStimmung', '[]');
         $this->RegisterPropertyInteger('SchrittKurz', 10);
         $this->RegisterPropertyInteger('SchrittDimmen', 6);
-        $this->RegisterPropertyInteger('Startwert', 100);
 
         $this->RegisterTimer('Ruecksetzen', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'Ruecksetzen\', 0);');
         $this->RegisterTimer('Start', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'NachStart\', 0);');
@@ -42,6 +41,7 @@ class Dimmgruppe extends IPSModule
         ], 1);
         $this->RegisterVariableBoolean('Stimmung', 'Stimmung', '', 2);
         $this->RegisterVariableString('Grund', 'Grund', '', 3);
+        $this->RegisterVariableBoolean('Gedimmt', 'Gedimmt', '', 4); // aus: Lampen gehen mit ihrem Startwert an
         $this->EnableAction('Helligkeit');
     }
 
@@ -134,7 +134,7 @@ class Dimmgruppe extends IPSModule
     {
         $this->SetTimerInterval('Ruecksetzen', 0);
         if ($this->GetValue('Helligkeit') < 1) {
-            $this->SetValue('Helligkeit', $this->ReadPropertyInteger('Startwert')); // neu angelegt
+            $this->SetValue('Helligkeit', 100); // neu angelegt
         }
         if (count($this->Liste('Lichter')) == 0) {
             $this->SetStatus(IS_INACTIVE);
@@ -209,18 +209,37 @@ class Dimmgruppe extends IPSModule
         if (!$this->IstAn()) {
             return; // gedimmt werden nur Lampen, die an sind
         }
-        $this->Setzen($this->GetValue('Helligkeit') + ($heller ? $schritt : -$schritt), $name);
+        foreach ($this->Liste('Lichter') as $licht) {
+            LICHT_Dimmen($licht['InstanceID'], $heller ? $schritt : -$schritt);
+        }
+        $this->Merken($this->Hellste() ?: $this->GetValue('Helligkeit'), true, $name);
     }
 
     private function Setzen(int $helligkeit, string $name): void
     {
         $helligkeit = max(1, min(100, $helligkeit));
-        if ($helligkeit == $this->GetValue('Helligkeit')) {
-            return;
+        foreach ($this->Liste('Lichter') as $licht) {
+            LICHT_HelligkeitSetzen($licht['InstanceID'], $helligkeit);
         }
-        $this->SetValue('Grund', $helligkeit . ' %: ' . $name);
-        $this->SetValue('Helligkeit', $helligkeit); // die Licht-Instanzen beobachten diese Variable
+        $this->Merken($helligkeit, true, $name);
+    }
+
+    private function Merken(int $helligkeit, bool $gedimmt, string $name): void
+    {
+        if ($helligkeit != $this->GetValue('Helligkeit') || $gedimmt != $this->GetValue('Gedimmt')) {
+            $this->SetValue('Grund', ($gedimmt ? $helligkeit . ' %: ' : '') . $name);
+            $this->SetValue('Helligkeit', $helligkeit);
+            $this->SetValue('Gedimmt', $gedimmt);
+        }
+        foreach ($this->Liste('Lichter') as $licht) {
+            LICHT_Vorbereiten($licht['InstanceID']);
+        }
         $this->StimmungZeigen();
+    }
+
+    private function Hellste(): int
+    {
+        return max([0, ...array_map(fn (array $licht): int => LICHT_Hellste($licht['InstanceID']), $this->Liste('Lichter'))]);
     }
 
     private function StimmungEinstellen(string $name): void
@@ -236,6 +255,10 @@ class Dimmgruppe extends IPSModule
     private function LampeGeaendert(): void
     {
         $this->SetTimerInterval('Ruecksetzen', $this->IstAn() ? 0 : self::RUECKSETZEN_MS);
+        $hellste = $this->Hellste();
+        if ($hellste > 0 && $hellste != $this->GetValue('Helligkeit')) {
+            $this->SetValue('Helligkeit', $hellste);
+        }
         $this->StimmungZeigen();
     }
 
@@ -243,7 +266,7 @@ class Dimmgruppe extends IPSModule
     {
         $this->SetTimerInterval('Ruecksetzen', 0);
         if (!$this->IstAn()) {
-            $this->Setzen($this->ReadPropertyInteger('Startwert'), 'Startwert, alle Lampen waren aus');
+            $this->Merken(100, false, 'Startwerte, alle Lampen waren aus');
         }
     }
 
@@ -254,7 +277,7 @@ class Dimmgruppe extends IPSModule
     {
         $lampen = $this->Lampen();
         $an = false;
-        $stimmung = $this->GetValue('Helligkeit') == 1;
+        $stimmung = $this->GetValue('Gedimmt') && $this->GetValue('Helligkeit') == 1;
         foreach ($lampen as $lampe) {
             $status = GetValueBoolean($lampe['StatusID']);
             $an = $an || $status;

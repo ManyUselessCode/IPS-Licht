@@ -18,6 +18,26 @@ function LICHT_Stimmung(int $id, string $grund): void
     Sym::$module[$id]->Stimmung($grund);
 }
 
+function LICHT_Dimmen(int $id, int $schritt): void
+{
+    Sym::$module[$id]->Dimmen($schritt);
+}
+
+function LICHT_HelligkeitSetzen(int $id, int $helligkeit): void
+{
+    Sym::$module[$id]->HelligkeitSetzen($helligkeit);
+}
+
+function LICHT_Hellste(int $id): int
+{
+    return Sym::$module[$id]->Hellste();
+}
+
+function LICHT_Vorbereiten(int $id): void
+{
+    Sym::$module[$id]->Vorbereiten();
+}
+
 $fehler = 0;
 $anzahl = 0;
 
@@ -52,7 +72,7 @@ function modul(string $klasse, array $eigenschaften): int
     return $id;
 }
 
-function aufbau(array $gruppe = []): array
+function aufbau(array $gruppe = [], int $startDecke = 100, int $startTisch = 100): array
 {
     Sym::neu((float) strtotime('2026-12-29 18:00:00'));
     $k = ['Decke' => lampe('Decke', true, true), 'Ober' => lampe('Ober', true), 'Platte' => lampe('Platte', false), 'E1' => lampe('E1', true), 'E2' => lampe('E2', true)];
@@ -68,10 +88,10 @@ function aufbau(array $gruppe = []): array
     $taste = fn (string $n): string => json_encode([['Name' => $n, 'VariableID' => Sym::wert($k[$n])]]);
     $melder = json_encode([['VariableID' => Sym::wert($k['M1'])], ['VariableID' => Sym::wert($k['M2'])]]);
     $k['Kueche'] = modul('Licht', ['Lampen' => json_encode([
-        $z('Decke', ['Dunkel' => 99, 'Hell' => 1, 'Getrennt' => true]),
+        $z('Decke', ['Dunkel' => 99, 'Hell' => 1, 'Start' => $startDecke, 'Getrennt' => true]),
         $z('Ober', ['Dunkel' => 45, 'Hell' => 100, 'Hellstart' => true, 'Stimmung' => true]), $z('Platte')
     ]), 'Tasten' => $taste('T1'), 'Melder' => $melder, 'HelligkeitID' => $h, 'LedsJung' => json_encode([['RotID' => $k['Rot1'], 'GruenID' => $k['Gruen1']]])]);
-    $esstisch = fn (string $l, string $t): int => modul('Licht', ['Lampen' => json_encode([$z($l, ['Dunkel' => 40, 'Hell' => 100, 'Stimmung' => true])]), 'Tasten' => $taste($t), 'Melder' => $melder, 'HelligkeitID' => $h]);
+    $esstisch = fn (string $l, string $t): int => modul('Licht', ['Lampen' => json_encode([$z($l, ['Dunkel' => 40, 'Hell' => 100, 'Start' => $startTisch, 'Stimmung' => true])]), 'Tasten' => $taste($t), 'Melder' => $melder, 'HelligkeitID' => $h]);
     $k['Tisch1'] = $esstisch('E1', 'T3');
     $k['Tisch2'] = $esstisch('E2', 'T4');
     Sym::$module[$k['G']]->eigenschaften = $gruppe + [
@@ -206,6 +226,43 @@ $druck($k, 'T4');
 Sym::$module[$k['G']]->RequestAction('Helligkeit', 50);
 Sym::weiter(2);
 gleich([$wert($k, 'Grund'), GetValue(Sym::wert($k['E2']['D']))], ['50 %: App', 70], 'Regler in der App');
+
+// --- eigene Startwerte wie in der Küche: Decke 7 %, Esstisch 77 %
+$k = aufbau([], 7, 77);
+$dimm = fn (string $n): int => GetValue(Sym::wert($k[$n]['D']));
+$t = $druck($k, 'T1');
+gleich(array_slice($t, 0, 4), ['DeckeDimm=93', 'Decke=an', 'OberDimm=100', 'Platte=an'], 'Startwerte Küche');
+gleich($wert($k, 'Helligkeit'), 100, 'Helligkeit ist die der hellsten Lampe');
+gleich($druck($k, 'T3'), ['E1Dimm=86'], 'Startwert Esstisch, solange nicht gedimmt ist');
+$druck($k, 'Kurz', true);
+gleich([$dimm('Decke'), $dimm('Ober'), $dimm('E1')], [83, 100, 92], 'heller: jede von ihrer Helligkeit aus');
+$druck($k, 'Kurz', false);
+gleich([$dimm('Decke'), $dimm('Ober'), $dimm('E1'), $wert($k, 'Helligkeit')], [93, 94, 86, 90], 'dunkler: jede von ihrer Helligkeit aus');
+gleich($druck($k, 'T4'), ['E2Dimm=94'], 'nach dem Dimmen übernimmt eine Lampe die hellste');
+$halten($k, false, 20);
+gleich([$dimm('Decke'), $dimm('Ober'), $dimm('E1'), $dimm('E2')], [99, 45, 40, 40], 'unten alle gleich');
+gleich($wert($k, 'Stimmung'), false, 'mit Decke keine Stimmung');
+$druck($k, 'Kurz', true);
+gleich([$dimm('Decke'), $dimm('Ober'), $dimm('E1')], [89, 51, 46], 'danach gemeinsam heller');
+Sym::$module[$k['G']]->RequestAction('Helligkeit', 50);
+Sym::weiter(2);
+gleich([$dimm('Decke'), $dimm('Ober'), $dimm('E1')], [50, 72, 70], 'Regler stellt alle gleich');
+$druck($k, 'T1');
+$druck($k, 'T3');
+$druck($k, 'T4', true, 10);
+gleich([$an($k), $wert($k, 'Gedimmt'), $dimm('Decke')], [[], false, 93], 'alle aus: Startwerte, Decke vorbereitet');
+$druck($k, 'T4');
+gleich([$dimm('E2'), $wert($k, 'Helligkeit')], [86, 77], 'nur Esstisch 2: Startwert');
+Sym::$module[$k['G']]->RequestAction('Helligkeit', 77);
+gleich($druck($k, 'T1', true, 6), ['DeckeDimm=24', 'Decke=an', 'OberDimm=100', 'Platte=an', 'Rot1=aus', 'Gruen1=an', 'OberDimm=87'], 'nach dem Regler übernimmt die Küche dessen Wert');
+Sym::$module[$k['Kueche']]->puffer = [];
+gleich(Sym::$module[$k['Kueche']]->Hellste(), 77, 'nach einem Neustart aus dem letzten Dimmwert');
+
+// --- Stimmung aus dem Startzustand, danach hell
+$k = aufbau([], 7, 77);
+$druck($k, 'T1');
+$druck($k, 'TS', true, 15);
+gleich([$an($k), $wert($k, 'Stimmung'), $dimm('Ober'), $dimm('E1')], [['Ober', 'E1', 'E2'], true, 45, 40], 'Stimmung aus Startwerten');
 
 // --- Stimmung aus einem Skript
 Sym::$module[$k['G']]->RequestAction('Stimmung', true);

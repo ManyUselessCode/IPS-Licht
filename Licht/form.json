@@ -60,6 +60,18 @@
           }
         },
         {
+          "caption": "Startwert",
+          "name": "Start",
+          "width": "100px",
+          "add": 100,
+          "edit": {
+            "type": "NumberSpinner",
+            "suffix": " %",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        {
           "caption": "Schaltaktor davor",
           "name": "Getrennt",
           "width": "130px",
@@ -90,7 +102,7 @@
     },
     {
       "type": "Label",
-      "caption": "Dimmen: Läuft eine Lampe umgekehrt, ist die dunkelste Stufe die größere Zahl. Schaltaktor davor: Der Dimmwert allein schaltet die Lampe nicht ein. Hell starten: für LEDs, die gedimmt nicht anspringen. Stimmung: bleibt in der Lichtstimmung an, alle anderen gehen aus."
+      "caption": "Dimmen: Läuft eine Lampe umgekehrt, ist die dunkelste Stufe die größere Zahl. Startwert: So hell geht die Lampe an, bis gedimmt wird (1 % = dunkelste, 100 % = hellste Stufe). Schaltaktor davor: Der Dimmwert allein schaltet die Lampe nicht ein. Hell starten: für LEDs, die gedimmt nicht anspringen. Stimmung: bleibt in der Lichtstimmung an, alle anderen gehen aus."
     },
     {
       "type": "SelectVariable",

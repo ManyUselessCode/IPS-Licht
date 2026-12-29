@@ -7,8 +7,9 @@ declare(strict_types=1);
  * ihren Zustand, Präsenzmelder oder Nachlauf schalten sie aus.
  * Der Zustand kommt immer aus den Status-Variablen, nie aus den Befehlsinstanzen.
  *
- * Lampen mit "Dimmen" folgen der gemeinsamen Helligkeit einer Dimmgruppe (1 bis 100 %). Je Lampe wird
- * sie auf den Bereich von der dunkelsten zur hellsten Stufe umgerechnet, auch wenn sie umgekehrt läuft.
+ * Lampen mit "Dimmen" gehen mit ihrem Startwert an, bis die Dimmgruppe gedimmt hat, danach mit deren
+ * Helligkeit. Jede Lampe hat eine eigene Helligkeit von 1 bis 100 %, umgerechnet auf den Bereich von der
+ * dunkelsten zur hellsten Stufe, auch wenn sie umgekehrt läuft.
  */
 class Licht extends IPSModule
 {
@@ -90,11 +91,7 @@ class Licht extends IPSModule
             }
         }
         if (!$Data[1]) {
-            return; // Status, Melder und Helligkeit zählen nur, wenn sich der Wert geändert hat
-        }
-        if ($SenderID == $this->ReadPropertyInteger('HelligkeitID')) {
-            $this->HelligkeitGeaendert();
-            return;
+            return; // Status und Melder zählen nur, wenn sich der Wert geändert hat
         }
         foreach ($this->Liste('Lampen') as $lampe) {
             if ($lampe['StatusID'] == $SenderID) {
@@ -157,6 +154,48 @@ class Licht extends IPSModule
         }
     }
 
+    /**
+     * Für die Dimmgruppe: macht jede Lampe, die an ist, von ihrer eigenen Helligkeit aus heller oder dunkler.
+     */
+    public function Dimmen(int $Schritt): void
+    {
+        foreach ($this->Dimmbare(true) as $lampe) {
+            $this->Stellen($lampe, $this->Helligkeit($lampe) + $Schritt);
+        }
+    }
+
+    /**
+     * Für die Dimmgruppe: stellt alle Lampen, die an sind, auf dieselbe Helligkeit.
+     */
+    public function HelligkeitSetzen(int $Helligkeit): void
+    {
+        foreach ($this->Dimmbare(true) as $lampe) {
+            $this->Stellen($lampe, $Helligkeit);
+        }
+    }
+
+    /**
+     * Für die Dimmgruppe: Helligkeit der hellsten Lampe, die an ist, sonst 0.
+     */
+    public function Hellste(): int
+    {
+        return max([0, ...array_map(fn (array $lampe): int => $this->Helligkeit($lampe), $this->Dimmbare(true))]);
+    }
+
+    /**
+     * Für die Dimmgruppe: Ein getrennter Dimmer bekommt seinen Wert schon bei ausgeschalteter Lampe,
+     * dann geht sie gleich richtig an. Bei den anderen würde der Dimmwert die Lampe einschalten.
+     */
+    public function Vorbereiten(): void
+    {
+        foreach ($this->Dimmbare(false) as $lampe) {
+            $wert = $this->Dimmwert($lampe, $this->Einschaltwert($lampe));
+            if (($lampe['Getrennt'] ?? false) && GetValue($this->WertVariable($lampe['DimmenID'])) != $wert) {
+                $this->SchreibeDimmen($lampe, $wert);
+            }
+        }
+    }
+
     private function Einrichten(): void
     {
         $lampen = $this->Liste('Lampen');
@@ -181,7 +220,6 @@ class Licht extends IPSModule
         }
         $helligkeit = $this->ReadPropertyInteger('HelligkeitID');
         if ($helligkeit > 0) {
-            $this->RegisterMessage($helligkeit, VM_UPDATE);
             $this->RegisterReference($helligkeit);
         }
         foreach ($this->Liste('Tasten') as $taste) {
@@ -275,7 +313,9 @@ class Licht extends IPSModule
             $this->SchreibeSchalten($lampe, true);
             return;
         }
-        $ziel = $this->Dimmwert($lampe);
+        $helligkeit = $this->Einschaltwert($lampe);
+        $this->Merken($lampe, $helligkeit);
+        $ziel = $this->Dimmwert($lampe, $helligkeit);
         $hell = (int) $lampe['Hell'];
         if (($lampe['Hellstart'] ?? false) && $ziel != $hell) {
             $this->HellstartMerken($lampe['DimmenID']);
@@ -302,20 +342,27 @@ class Licht extends IPSModule
         }
     }
 
-    private function HelligkeitGeaendert(): void
+    private function Stellen(array $lampe, int $helligkeit): void
     {
-        $hellstart = $this->Hellstarts();
-        foreach ($this->Liste('Lampen') as $lampe) {
-            if (!$this->Dimmbar($lampe) || in_array($lampe['DimmenID'], $hellstart, true)) {
-                continue;
-            }
-            // Ein getrennter Dimmer darf den Wert immer kennen, dann geht die Lampe gleich richtig an.
-            // Bei den anderen würde der Dimmwert die Lampe einschalten.
-            if (($lampe['Getrennt'] ?? false) || GetValueBoolean($lampe['StatusID'])) {
-                $this->SetBuffer('Befehl', (string) time());
-                $this->SchreibeDimmen($lampe, $this->Dimmwert($lampe));
-            }
+        $helligkeit = max(1, min(100, $helligkeit));
+        if ($helligkeit == $this->Helligkeit($lampe)) {
+            return;
         }
+        $this->Merken($lampe, $helligkeit);
+        if (!in_array($lampe['DimmenID'], $this->Hellstarts(), true)) { // sonst folgt der Wert nach dem hellen Start
+            $this->SetBuffer('Befehl', (string) time());
+            $this->SchreibeDimmen($lampe, $this->Dimmwert($lampe, $helligkeit));
+        }
+    }
+
+    private function Merken(array $lampe, int $helligkeit): void
+    {
+        $this->SetBuffer('Helligkeit', json_encode([$lampe['DimmenID'] => $helligkeit] + $this->Gemerkt()));
+    }
+
+    private function Gemerkt(): array
+    {
+        return json_decode($this->GetBuffer('Helligkeit'), true) ?: [];
     }
 
     private function HellstartMerken(int $dimmer): void
@@ -336,7 +383,7 @@ class Licht extends IPSModule
         $this->SetBuffer('Hellstart', '');
         foreach ($this->Liste('Lampen') as $lampe) {
             if (in_array($lampe['DimmenID'] ?? 0, $hellstart, true) && GetValueBoolean($lampe['StatusID'])) {
-                $this->SchreibeDimmen($lampe, $this->Dimmwert($lampe));
+                $this->SchreibeDimmen($lampe, $this->Dimmwert($lampe, $this->Helligkeit($lampe)));
             }
         }
     }
@@ -346,13 +393,42 @@ class Licht extends IPSModule
         return ($lampe['DimmenID'] ?? 0) > 0;
     }
 
+    private function Dimmbare(bool $an): array
+    {
+        if ($this->GetStatus() != IS_ACTIVE) {
+            return [];
+        }
+        return array_filter($this->Liste('Lampen'), fn (array $lampe): bool => $this->Dimmbar($lampe) && GetValueBoolean($lampe['StatusID']) == $an);
+    }
+
     /**
-     * Rechnet die gemeinsame Helligkeit auf den Bereich der Lampe um. Ohne Dimmgruppe gilt die hellste Stufe.
+     * Eigene Helligkeit einer Lampe. Nach einem Neustart ist sie nicht gemerkt, dann folgt sie aus dem letzten Dimmwert.
      */
-    private function Dimmwert(array $lampe): int
+    private function Helligkeit(array $lampe): int
+    {
+        $gemerkt = $this->Gemerkt()[$lampe['DimmenID']] ?? 0;
+        if ($gemerkt > 0) {
+            return $gemerkt;
+        }
+        $dunkel = (int) $lampe['Dunkel'];
+        $bereich = (int) $lampe['Hell'] - $dunkel;
+        $wert = (int) GetValue($this->WertVariable($lampe['DimmenID']));
+        return $bereich == 0 ? 100 : max(1, min(100, (int) round(1 + 99 * ($wert - $dunkel) / $bereich)));
+    }
+
+    /**
+     * Mit dieser Helligkeit geht die Lampe an: ihr Startwert, nach dem Dimmen die Helligkeit der Dimmgruppe.
+     */
+    private function Einschaltwert(array $lampe): int
     {
         $id = $this->ReadPropertyInteger('HelligkeitID');
-        $helligkeit = $id > 0 ? max(1, min(100, (int) GetValue($id))) : 100;
+        $gedimmt = $id > 0 ? (int) @IPS_GetObjectIDByIdent('Gedimmt', IPS_GetParent($id)) : 0;
+        $wert = $gedimmt > 0 && GetValueBoolean($gedimmt) ? (int) GetValue($id) : (int) ($lampe['Start'] ?? 100);
+        return max(1, min(100, $wert));
+    }
+
+    private function Dimmwert(array $lampe, int $helligkeit): int
+    {
         $dunkel = (int) $lampe['Dunkel'];
         return (int) round($dunkel + ((int) $lampe['Hell'] - $dunkel) * ($helligkeit - 1) / 99);
     }

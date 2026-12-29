@@ -110,14 +110,6 @@
       "maximum": 100
     },
     {
-      "type": "NumberSpinner",
-      "name": "Startwert",
-      "caption": "Startwert, nachdem alle Lampen aus waren",
-      "suffix": " %",
-      "minimum": 1,
-      "maximum": 100
-    },
-    {
       "type": "List",
       "name": "TastenStimmung",
       "caption": "Tasten Stimmung",
