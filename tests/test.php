@@ -207,6 +207,11 @@ Sym::$module[$k['G']]->RequestAction('Helligkeit', 50);
 Sym::weiter(2);
 gleich([$wert($k, 'Grund'), GetValue(Sym::wert($k['E2']['D']))], ['50 %: App', 70], 'Regler in der App');
 
+// --- Stimmung aus einem Skript
+Sym::$module[$k['G']]->RequestAction('Stimmung', true);
+Sym::weiter(6);
+gleich([$an($k), $wert($k, 'Stimmung')], [['Ober', 'E1', 'E2'], true], 'Stimmung aus einem Skript');
+
 // --- Invertierte Wippe
 $k = aufbau(['WippenKurz' => '[]']);
 $druck($k, 'T4');

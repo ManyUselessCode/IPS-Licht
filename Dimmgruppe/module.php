@@ -110,6 +110,11 @@ class Dimmgruppe extends IPSModule
             case 'Helligkeit':
                 $this->Setzen((int) $Value, 'App');
                 break;
+            case 'Stimmung': // aus Skripten, einschalten wie mit der Taste
+                if ($Value) {
+                    $this->StimmungEinstellen('Skript');
+                }
+                break;
             case 'Ruecksetzen':
                 $this->Ruecksetzen();
                 break;
