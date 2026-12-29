@@ -1,0 +1,200 @@
+{
+  "elements": [
+    {
+      "type": "List",
+      "name": "Lichter",
+      "caption": "Licht-Instanzen (dort diese Helligkeit eintragen)",
+      "rowCount": 4,
+      "add": true,
+      "delete": true,
+      "columns": [
+        {
+          "caption": "Licht",
+          "name": "InstanceID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        }
+      ]
+    },
+    {
+      "type": "List",
+      "name": "WippenKurz",
+      "caption": "Wippen kurz (an = heller, ein Schritt)",
+      "rowCount": 3,
+      "add": true,
+      "delete": true,
+      "columns": [
+        {
+          "caption": "Name (steht im Grund)",
+          "name": "Name",
+          "width": "35%",
+          "add": "",
+          "edit": {
+            "type": "ValidationTextBox"
+          }
+        },
+        {
+          "caption": "Wippe (Variable)",
+          "name": "VariableID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectVariable"
+          }
+        },
+        {
+          "caption": "Invertiert",
+          "name": "Invertiert",
+          "width": "100px",
+          "add": false,
+          "edit": {
+            "type": "CheckBox"
+          }
+        }
+      ]
+    },
+    {
+      "type": "List",
+      "name": "WippenDimmen",
+      "caption": "Wippen dimmen (KNX DPT 3, je Telegramm ein Schritt)",
+      "rowCount": 3,
+      "add": true,
+      "delete": true,
+      "columns": [
+        {
+          "caption": "Name (steht im Grund)",
+          "name": "Name",
+          "width": "35%",
+          "add": "",
+          "edit": {
+            "type": "ValidationTextBox"
+          }
+        },
+        {
+          "caption": "Dimmen (Instanz)",
+          "name": "InstanceID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        },
+        {
+          "caption": "Invertiert",
+          "name": "Invertiert",
+          "width": "100px",
+          "add": false,
+          "edit": {
+            "type": "CheckBox"
+          }
+        }
+      ]
+    },
+    {
+      "type": "NumberSpinner",
+      "name": "SchrittKurz",
+      "caption": "Schritt kurz",
+      "suffix": " %",
+      "minimum": 1,
+      "maximum": 100
+    },
+    {
+      "type": "NumberSpinner",
+      "name": "SchrittDimmen",
+      "caption": "Schritt beim Halten",
+      "suffix": " %",
+      "minimum": 1,
+      "maximum": 100
+    },
+    {
+      "type": "NumberSpinner",
+      "name": "Startwert",
+      "caption": "Startwert, nachdem alle Lampen aus waren",
+      "suffix": " %",
+      "minimum": 1,
+      "maximum": 100
+    },
+    {
+      "type": "List",
+      "name": "TastenStimmung",
+      "caption": "Tasten Stimmung",
+      "rowCount": 3,
+      "add": true,
+      "delete": true,
+      "columns": [
+        {
+          "caption": "Name (steht im Grund)",
+          "name": "Name",
+          "width": "35%",
+          "add": "",
+          "edit": {
+            "type": "ValidationTextBox"
+          }
+        },
+        {
+          "caption": "Taste (Variable)",
+          "name": "VariableID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectVariable"
+          }
+        }
+      ]
+    },
+    {
+      "type": "List",
+      "name": "LedsAn",
+      "caption": "LEDs, solange eine Lampe an ist (KNX DPT 1)",
+      "rowCount": 3,
+      "add": true,
+      "delete": true,
+      "columns": [
+        {
+          "caption": "LED",
+          "name": "InstanceID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        }
+      ]
+    },
+    {
+      "type": "List",
+      "name": "LedsStimmung",
+      "caption": "LEDs, solange die Stimmung aktiv ist (KNX DPT 1)",
+      "rowCount": 3,
+      "add": true,
+      "delete": true,
+      "columns": [
+        {
+          "caption": "LED",
+          "name": "InstanceID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        }
+      ]
+    }
+  ],
+  "actions": [],
+  "status": [
+    {
+      "code": 104,
+      "icon": "inactive",
+      "caption": "Keine Licht-Instanz eingestellt"
+    },
+    {
+      "code": 201,
+      "icon": "error",
+      "caption": "Eine eingestellte ID fehlt oder ist ungültig, siehe Log"
+    }
+  ]
+}

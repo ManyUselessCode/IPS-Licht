@@ -8,9 +8,94 @@
       "add": true,
       "delete": true,
       "columns": [
-        { "caption": "Schalten (Instanz)", "name": "SchaltenID", "width": "50%", "add": 0, "edit": { "type": "SelectInstance" } },
-        { "caption": "Status (Variable)", "name": "StatusID", "width": "auto", "add": 0, "edit": { "type": "SelectVariable" } }
+        {
+          "caption": "Schalten (Instanz)",
+          "name": "SchaltenID",
+          "width": "200px",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        },
+        {
+          "caption": "Status (Variable)",
+          "name": "StatusID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectVariable"
+          }
+        },
+        {
+          "caption": "Dimmen (Instanz, optional)",
+          "name": "DimmenID",
+          "width": "200px",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        },
+        {
+          "caption": "Dunkelste Stufe",
+          "name": "Dunkel",
+          "width": "120px",
+          "add": 1,
+          "edit": {
+            "type": "NumberSpinner",
+            "suffix": " %",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        {
+          "caption": "Hellste Stufe",
+          "name": "Hell",
+          "width": "120px",
+          "add": 100,
+          "edit": {
+            "type": "NumberSpinner",
+            "suffix": " %",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        {
+          "caption": "Schaltaktor davor",
+          "name": "Getrennt",
+          "width": "130px",
+          "add": false,
+          "edit": {
+            "type": "CheckBox"
+          }
+        },
+        {
+          "caption": "Hell starten",
+          "name": "Hellstart",
+          "width": "100px",
+          "add": false,
+          "edit": {
+            "type": "CheckBox"
+          }
+        },
+        {
+          "caption": "Stimmung",
+          "name": "Stimmung",
+          "width": "90px",
+          "add": false,
+          "edit": {
+            "type": "CheckBox"
+          }
+        }
       ]
+    },
+    {
+      "type": "Label",
+      "caption": "Dimmen: Läuft eine Lampe umgekehrt, ist die dunkelste Stufe die größere Zahl. Schaltaktor davor: Der Dimmwert allein schaltet die Lampe nicht ein. Hell starten: für LEDs, die gedimmt nicht anspringen. Stimmung: bleibt in der Lichtstimmung an, alle anderen gehen aus."
+    },
+    {
+      "type": "SelectVariable",
+      "name": "HelligkeitID",
+      "caption": "Gemeinsame Helligkeit (Variable der Dimmgruppe, optional)"
     },
     {
       "type": "List",
@@ -20,8 +105,24 @@
       "add": true,
       "delete": true,
       "columns": [
-        { "caption": "Name (steht im Grund)", "name": "Name", "width": "50%", "add": "", "edit": { "type": "ValidationTextBox" } },
-        { "caption": "Taste (Variable)", "name": "VariableID", "width": "auto", "add": 0, "edit": { "type": "SelectVariable" } }
+        {
+          "caption": "Name (steht im Grund)",
+          "name": "Name",
+          "width": "50%",
+          "add": "",
+          "edit": {
+            "type": "ValidationTextBox"
+          }
+        },
+        {
+          "caption": "Taste (Variable)",
+          "name": "VariableID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectVariable"
+          }
+        }
       ]
     },
     {
@@ -32,7 +133,15 @@
       "add": true,
       "delete": true,
       "columns": [
-        { "caption": "LED Farbe (Instanz)", "name": "InstanceID", "width": "auto", "add": 0, "edit": { "type": "SelectInstance" } }
+        {
+          "caption": "LED Farbe (Instanz)",
+          "name": "InstanceID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        }
       ]
     },
     {
@@ -43,8 +152,24 @@
       "add": true,
       "delete": true,
       "columns": [
-        { "caption": "LED Rot (Instanz, optional)", "name": "RotID", "width": "50%", "add": 0, "edit": { "type": "SelectInstance" } },
-        { "caption": "LED Grün (Instanz)", "name": "GruenID", "width": "auto", "add": 0, "edit": { "type": "SelectInstance" } }
+        {
+          "caption": "LED Rot (Instanz, optional)",
+          "name": "RotID",
+          "width": "50%",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        },
+        {
+          "caption": "LED Grün (Instanz)",
+          "name": "GruenID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectInstance"
+          }
+        }
       ]
     },
     {
@@ -55,7 +180,15 @@
       "add": true,
       "delete": true,
       "columns": [
-        { "caption": "Präsenz (Variable)", "name": "VariableID", "width": "auto", "add": 0, "edit": { "type": "SelectVariable" } }
+        {
+          "caption": "Präsenz (Variable)",
+          "name": "VariableID",
+          "width": "auto",
+          "add": 0,
+          "edit": {
+            "type": "SelectVariable"
+          }
+        }
       ]
     },
     {
@@ -72,7 +205,15 @@
   ],
   "actions": [],
   "status": [
-    { "code": 104, "icon": "inactive", "caption": "Keine Lampe eingestellt" },
-    { "code": 201, "icon": "error", "caption": "Eine eingestellte ID fehlt oder ist ungültig, siehe Log" }
+    {
+      "code": 104,
+      "icon": "inactive",
+      "caption": "Keine Lampe eingestellt"
+    },
+    {
+      "code": 201,
+      "icon": "error",
+      "caption": "Eine eingestellte ID fehlt oder ist ungültig, siehe Log"
+    }
   ]
 }

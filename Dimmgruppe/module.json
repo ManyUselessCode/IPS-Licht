@@ -1,0 +1,11 @@
+{
+  "id": "{2B26F3AE-B925-4DDD-9A8F-E68C1134ED80}",
+  "name": "Dimmgruppe",
+  "type": 3,
+  "vendor": "",
+  "aliases": ["Licht dimmen", "Lichtstimmung"],
+  "parentRequirements": [],
+  "childRequirements": [],
+  "implemented": [],
+  "prefix": "DIMMGRUPPE"
+}

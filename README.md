@@ -11,11 +11,28 @@ Symcon-Modul für Licht mit KNX. Eine Instanz steuert eine Lampengruppe.
 - Beim Symcon-Start liest das Modul Status und Melder und schaltet bei Nachlauf 0 aus, wenn Licht an ist und keine Präsenz gemeldet wird.
 - Ein Melder schaltet nie ein.
 
+## Dimmen
+
+Lampen dürfen eine Instanz "Dimmen" (KNX DPT 5.001) haben. Sie folgen dann der gemeinsamen Helligkeit einer Instanz **Dimmgruppe**:
+
+- Die Helligkeit geht von 1 bis 100 %. Je Lampe wird sie auf den Bereich von der dunkelsten bis zur hellsten Stufe umgerechnet. Läuft eine Lampe umgekehrt, ist die dunkelste Stufe die größere Zahl.
+- Eine Wippe dimmt alle Lampen, die an sind. Eine später eingeschaltete Lampe übernimmt die Helligkeit. Drei Sekunden, nachdem alle Lampen aus sind, gilt wieder der Startwert.
+- "Schaltaktor davor": Der Dimmwert allein schaltet die Lampe nicht ein. Der Dimmer bekommt ihn dann auch bei ausgeschalteter Lampe.
+- "Hell starten": Die Lampe geht mit der hellsten Stufe an und wird nach zwei Sekunden gedimmt, für LEDs, die gedimmt nicht anspringen.
+- Stimmung: Eine Taste stellt die dunkelste Stufe ein, schaltet die Lampen mit "Stimmung" ein und alle anderen aus.
+- Ändert sich die Lampenliste einer Licht-Instanz, die Dimmgruppe einmal neu übernehmen.
+
 ## Variablen
 
 - **Licht:** Schalter für die Gruppe in WebFront und App.
 - **Grund:** Text zur letzten Änderung, zum Beispiel "Aus: keine Präsenz". Zum Auswerten im Archiv aufzeichnen.
 
+- **Dimmgruppe:** Helligkeit (Regler), Stimmung (ist sie aktiv) und Grund.
+
+## Tests
+
+`php -d disable_functions=time,microtime tests/test.php`
+
 ## Voraussetzung
 
-KNX-DPT-Instanzen: DPT 1 für Lampen und Jung-LEDs, DPT 5 für MDT-LEDs. Schalten und Status sind getrennte Instanzen.
+KNX-DPT-Instanzen: DPT 1 für Lampen und Jung-LEDs, DPT 3 für Dimm-Wippen, DPT 5 für MDT-LEDs und Dimmen. Schalten und Status sind getrennte Instanzen.

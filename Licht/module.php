@@ -6,6 +6,9 @@ declare(strict_types=1);
  * Eine Instanz steuert eine Lampengruppe: Tasten schalten sie um, LEDs zeigen
  * ihren Zustand, Präsenzmelder oder Nachlauf schalten sie aus.
  * Der Zustand kommt immer aus den Status-Variablen, nie aus den Befehlsinstanzen.
+ *
+ * Lampen mit "Dimmen" folgen der gemeinsamen Helligkeit einer Dimmgruppe (1 bis 100 %). Je Lampe wird
+ * sie auf den Bereich von der dunkelsten zur hellsten Stufe umgerechnet, auch wenn sie umgekehrt läuft.
  */
 class Licht extends IPSModule
 {
@@ -15,6 +18,7 @@ class Licht extends IPSModule
     private const BEFEHL_SPERRE_S = 5;      // so lange zählt eine Statusänderung als eigene
     private const START_WARTEN_MS = 30000;  // Gateway und Bus nach dem Start abwarten
     private const ANTWORT_WARTEN_MS = 5000; // Zeit für die Antworten auf die Leseanfragen
+    private const HELLSTART_MS = 2000;      // so lange bleibt eine Lampe mit "Hell starten" auf der hellsten Stufe
 
     public function Create()
     {
@@ -26,9 +30,12 @@ class Licht extends IPSModule
         $this->RegisterPropertyString('LedsJung', '[]');
         $this->RegisterPropertyString('Melder', '[]');
         $this->RegisterPropertyInteger('Nachlauf', 0);
+        $this->RegisterPropertyInteger('HelligkeitID', 0);
 
         $this->RegisterTimer('Nachlauf', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'NachlaufAbgelaufen\', 0);');
         $this->RegisterTimer('Start', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'StartSchritt\', 0);');
+
+        $this->RegisterTimer('Hellstart', 0, 'IPS_RequestAction($_IPS[\'TARGET\'], \'HellstartVorbei\', 0);');
 
         $this->RegisterVariableBoolean('Licht', 'Licht', [
             'PRESENTATION'   => VARIABLE_PRESENTATION_SWITCH,
@@ -83,7 +90,11 @@ class Licht extends IPSModule
             }
         }
         if (!$Data[1]) {
-            return; // Status und Melder zählen nur, wenn sich der Wert geändert hat
+            return; // Status, Melder und Helligkeit zählen nur, wenn sich der Wert geändert hat
+        }
+        if ($SenderID == $this->ReadPropertyInteger('HelligkeitID')) {
+            $this->HelligkeitGeaendert();
+            return;
         }
         foreach ($this->Liste('Lampen') as $lampe) {
             if ($lampe['StatusID'] == $SenderID) {
@@ -111,11 +122,38 @@ class Licht extends IPSModule
                     $this->Schalten(false, 'Aus: Nachlauf ' . $this->ReadPropertyInteger('Nachlauf') . ' s');
                 }
                 break;
+            case 'HellstartVorbei':
+                $this->HellstartVorbei();
+                break;
             case 'StartSchritt':
                 $this->StartSchritt();
                 break;
             default:
                 throw new Exception('Unbekannter Ident: ' . $Ident);
+        }
+    }
+
+    /**
+     * Lichtstimmung: schaltet die Lampen mit "Stimmung" ein und die anderen aus.
+     * Erst ein, dann aus, damit die Gruppe dazwischen nicht als aus gilt.
+     */
+    public function Stimmung(string $Grund): void
+    {
+        if ($this->GetStatus() != IS_ACTIVE) {
+            return;
+        }
+        $this->SetBuffer('Befehl', (string) time());
+        $this->SetValue('Grund', $Grund);
+        $lampen = $this->Liste('Lampen');
+        foreach ($lampen as $lampe) {
+            if (($lampe['Stimmung'] ?? false) && !GetValueBoolean($lampe['StatusID'])) {
+                $this->Einschalten($lampe);
+            }
+        }
+        foreach ($lampen as $lampe) {
+            if (!($lampe['Stimmung'] ?? false)) {
+                $this->SchreibeSchalten($lampe, false);
+            }
         }
     }
 
@@ -137,6 +175,14 @@ class Licht extends IPSModule
             $this->RegisterMessage($lampe['StatusID'], VM_UPDATE);
             $this->RegisterReference($lampe['StatusID']);
             $this->RegisterReference($lampe['SchaltenID']);
+            if ($this->Dimmbar($lampe)) {
+                $this->RegisterReference($lampe['DimmenID']);
+            }
+        }
+        $helligkeit = $this->ReadPropertyInteger('HelligkeitID');
+        if ($helligkeit > 0) {
+            $this->RegisterMessage($helligkeit, VM_UPDATE);
+            $this->RegisterReference($helligkeit);
         }
         foreach ($this->Liste('Tasten') as $taste) {
             $this->RegisterMessage($taste['VariableID'], VM_UPDATE);
@@ -171,6 +217,13 @@ class Licht extends IPSModule
             if (!IPS_VariableExists($lampe['StatusID'])) {
                 $falsch[] = 'Lampe Status ' . $lampe['StatusID'];
             }
+            if ($this->Dimmbar($lampe) && $this->WertVariable($lampe['DimmenID']) == 0) {
+                $falsch[] = 'Lampe Dimmen ' . $lampe['DimmenID'];
+            }
+        }
+        $helligkeit = $this->ReadPropertyInteger('HelligkeitID');
+        if ($helligkeit > 0 && !IPS_VariableExists($helligkeit)) {
+            $falsch[] = 'Helligkeit ' . $helligkeit;
         }
         foreach ($this->Liste('Tasten') as $taste) {
             if (!IPS_VariableExists($taste['VariableID'])) {
@@ -208,10 +261,105 @@ class Licht extends IPSModule
         $this->SetBuffer('Befehl', (string) time());
         $this->SetValue('Grund', $grund);
         foreach ($this->Liste('Lampen') as $lampe) {
-            if (!@KNX_WriteDPT1($lampe['SchaltenID'], $wert)) {
-                $this->LogMessage('Schalten fehlgeschlagen: ' . $lampe['SchaltenID'], KL_ERROR);
+            if ($wert) {
+                $this->Einschalten($lampe);
+            } else {
+                $this->SchreibeSchalten($lampe, false);
             }
         }
+    }
+
+    private function Einschalten(array $lampe): void
+    {
+        if (!$this->Dimmbar($lampe)) {
+            $this->SchreibeSchalten($lampe, true);
+            return;
+        }
+        $ziel = $this->Dimmwert($lampe);
+        $hell = (int) $lampe['Hell'];
+        if (($lampe['Hellstart'] ?? false) && $ziel != $hell) {
+            $this->HellstartMerken($lampe['DimmenID']);
+            $this->SchreibeDimmen($lampe, $hell);
+        } else {
+            $this->SchreibeDimmen($lampe, $ziel);
+        }
+        if ($lampe['Getrennt'] ?? false) {
+            $this->SchreibeSchalten($lampe, true); // der Dimmwert allein macht hier kein Licht
+        }
+    }
+
+    private function SchreibeSchalten(array $lampe, bool $wert): void
+    {
+        if (!@KNX_WriteDPT1($lampe['SchaltenID'], $wert)) {
+            $this->LogMessage('Schalten fehlgeschlagen: ' . $lampe['SchaltenID'], KL_ERROR);
+        }
+    }
+
+    private function SchreibeDimmen(array $lampe, int $wert): void
+    {
+        if (!@RequestAction($this->WertVariable($lampe['DimmenID']), $wert)) {
+            $this->LogMessage('Dimmen fehlgeschlagen: ' . $lampe['DimmenID'], KL_ERROR);
+        }
+    }
+
+    private function HelligkeitGeaendert(): void
+    {
+        $hellstart = $this->Hellstarts();
+        foreach ($this->Liste('Lampen') as $lampe) {
+            if (!$this->Dimmbar($lampe) || in_array($lampe['DimmenID'], $hellstart, true)) {
+                continue;
+            }
+            // Ein getrennter Dimmer darf den Wert immer kennen, dann geht die Lampe gleich richtig an.
+            // Bei den anderen würde der Dimmwert die Lampe einschalten.
+            if (($lampe['Getrennt'] ?? false) || GetValueBoolean($lampe['StatusID'])) {
+                $this->SetBuffer('Befehl', (string) time());
+                $this->SchreibeDimmen($lampe, $this->Dimmwert($lampe));
+            }
+        }
+    }
+
+    private function HellstartMerken(int $dimmer): void
+    {
+        $this->SetBuffer('Hellstart', json_encode(array_values(array_unique([...$this->Hellstarts(), $dimmer]))));
+        $this->SetTimerInterval('Hellstart', self::HELLSTART_MS);
+    }
+
+    private function Hellstarts(): array
+    {
+        return json_decode($this->GetBuffer('Hellstart'), true) ?: [];
+    }
+
+    private function HellstartVorbei(): void
+    {
+        $this->SetTimerInterval('Hellstart', 0);
+        $hellstart = $this->Hellstarts();
+        $this->SetBuffer('Hellstart', '');
+        foreach ($this->Liste('Lampen') as $lampe) {
+            if (in_array($lampe['DimmenID'] ?? 0, $hellstart, true) && GetValueBoolean($lampe['StatusID'])) {
+                $this->SchreibeDimmen($lampe, $this->Dimmwert($lampe));
+            }
+        }
+    }
+
+    private function Dimmbar(array $lampe): bool
+    {
+        return ($lampe['DimmenID'] ?? 0) > 0;
+    }
+
+    /**
+     * Rechnet die gemeinsame Helligkeit auf den Bereich der Lampe um. Ohne Dimmgruppe gilt die hellste Stufe.
+     */
+    private function Dimmwert(array $lampe): int
+    {
+        $id = $this->ReadPropertyInteger('HelligkeitID');
+        $helligkeit = $id > 0 ? max(1, min(100, (int) GetValue($id))) : 100;
+        $dunkel = (int) $lampe['Dunkel'];
+        return (int) round($dunkel + ((int) $lampe['Hell'] - $dunkel) * ($helligkeit - 1) / 99);
+    }
+
+    private function WertVariable(int $instanz): int
+    {
+        return IPS_InstanceExists($instanz) ? (int) @IPS_GetObjectIDByIdent('Value', $instanz) : 0;
     }
 
     private function StatusGeaendert(bool $lampeAn): void
