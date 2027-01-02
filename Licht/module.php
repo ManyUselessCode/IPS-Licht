@@ -17,7 +17,8 @@ class Licht extends IPSModule
     private const LED_ROT = 2;
     private const STATUS_FEHLER = 201;
     private const BEFEHL_SPERRE_S = 5;      // so lange zählt eine Statusänderung als eigene
-    private const START_WARTEN_MS = 30000;  // Gateway und Bus nach dem Start abwarten
+    private const START_WARTEN_MS = 300000; // so lange wartet das Modul nach dem Start auf den Anstoß von außen
+    private const START_STREUUNG_MS = 60000; // ohne Anstoß: zufällig verteilt, damit nicht alle Instanzen zugleich starten
     private const ANTWORT_WARTEN_MS = 5000; // Zeit für die Antworten auf die Leseanfragen
     private const HELLSTART_MS = 2000;      // so lange bleibt eine Lampe mit "Hell starten" auf der hellsten Stufe
 
@@ -76,7 +77,7 @@ class Licht extends IPSModule
             if ($Data[0] == KR_READY) {
                 $this->Einrichten();
                 $this->SetBuffer('StartSchritt', 'Lesen');
-                $this->SetTimerInterval('Start', self::START_WARTEN_MS);
+                $this->SetTimerInterval('Start', self::START_WARTEN_MS + random_int(0, self::START_STREUUNG_MS));
             }
             return;
         }
@@ -121,6 +122,9 @@ class Licht extends IPSModule
                 break;
             case 'HellstartVorbei':
                 $this->HellstartVorbei();
+                break;
+            case 'Startzustand':
+                $this->Startzustand();
                 break;
             case 'StartSchritt':
                 $this->StartSchritt();
@@ -460,6 +464,18 @@ class Licht extends IPSModule
         }
     }
 
+    /**
+     * Anstoß von außen nach dem Start, wenn die Zustände schon vom Bus gelesen sind: gleich prüfen,
+     * ohne selbst zu lesen. Wirkt einmal je Start, sonst bleibt er ohne Folgen.
+     */
+    private function Startzustand(): void
+    {
+        if ($this->GetBuffer('StartSchritt') != '') {
+            $this->SetBuffer('StartSchritt', 'Pruefen');
+            $this->StartSchritt();
+        }
+    }
+
     private function StartSchritt(): void
     {
         if ($this->GetBuffer('StartSchritt') == 'Lesen') {
@@ -475,6 +491,7 @@ class Licht extends IPSModule
         }
 
         $this->SetTimerInterval('Start', 0);
+        $this->SetBuffer('StartSchritt', '');
         if ($this->GetStatus() != IS_ACTIVE) {
             return;
         }

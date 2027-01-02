@@ -297,5 +297,38 @@ gleich(Sym::$module[$id]->GetValue('Grund'), 'An: von Extern', 'von Extern unver
 $k = aufbau(['WippenDimmen' => json_encode([['Name' => 'x', 'InstanceID' => 999, 'Invertiert' => false]])]);
 gleich(Sym::$module[$k['G']]->status, 201, 'falsche ID gibt Fehler');
 
+// --- Anstoß von außen nach dem Start: sofort prüfen, ohne selbst zu lesen, einmal je Start
+$k = aufbau();
+$druck($k, 'T1');
+$gelesen = 0;
+foreach ([$k['M1'], $k['M2'], $k['Decke']['St'], $k['Ober']['St'], $k['Platte']['St']] as $id) {
+    Sym::$lesbar[$id] = function () use (&$gelesen): void { $gelesen++; };
+}
+$m = Sym::$module[$k['Kueche']];
+$m->MessageSink(0, 0, IPS_KERNELMESSAGE, [KR_READY]);
+foreach (['M1', 'M2'] as $n) {
+    SetValue(Sym::wert($k[$n]), false);
+}
+Sym::$post = [];
+Sym::weiter(290);
+gleich(count($an($k)), 3, 'nach dem Start fünf Minuten auf den Anstoß warten');
+$m->RequestAction('Startzustand', 0);
+Sym::weiter(2);
+gleich([$an($k), $m->GetValue('Grund'), $gelesen], [[], 'Aus: keine Präsenz beim Start', 0], 'Anstoß: schaltet aus, ohne zu lesen');
+$ab = count(Sym::$telegramme);
+$m->RequestAction('Startzustand', 0);
+Sym::weiter(400);
+gleich([Sym::gesendet($ab), $gelesen], [[], 0], 'der Anstoß wirkt nur einmal, der eigene Start entfällt');
+$m->MessageSink(0, 0, IPS_KERNELMESSAGE, [KR_READY]);
+Sym::weiter(370);
+gleich($gelesen, 5, 'ohne Anstoß liest das Modul nach 5 bis 6 Minuten selbst');
+$g = Sym::$module[$k['G']];
+$g->MessageSink(0, 0, IPS_KERNELMESSAGE, [KR_READY]);
+$ab = count(Sym::$telegramme);
+$g->RequestAction('Startzustand', 0);
+$g->RequestAction('Startzustand', 0);
+Sym::verarbeite();
+gleich(Sym::gesendet($ab), ['Blau=aus', 'SGruen=aus'], 'Dimmgruppe: Anstoß setzt die LEDs einmal');
+
 echo $anzahl . ' Prüfungen, ' . $fehler . " Fehler\n";
 exit($fehler > 0 ? 1 : 0);

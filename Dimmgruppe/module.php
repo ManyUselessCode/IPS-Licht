@@ -12,7 +12,7 @@ class Dimmgruppe extends IPSModule
     private const DARSTELLUNG_REGLER = '{6B9CAEEC-5958-C223-30F7-BD36569FC57A}';
     private const STATUS_FEHLER = 201;
     private const RUECKSETZEN_MS = 3000; // erst dann gilt "alle aus", vorher kann noch eine Lampe angehen
-    private const START_WARTEN_MS = 45000; // nach den Leseanfragen der Licht-Instanzen
+    private const START_WARTEN_MS = 375000; // nach dem Start: Anstoß von außen abwarten, sonst nach den Instanzen der Gruppe
     private const REIHENFOLGE_MS = 20;   // DPT 3: Richtung und Schritt kommen als zwei Variablen an
 
     public function Create()
@@ -69,6 +69,7 @@ class Dimmgruppe extends IPSModule
         if ($Message == IPS_KERNELMESSAGE) {
             if ($Data[0] == KR_READY) {
                 $this->Einrichten();
+                $this->SetBuffer('StartOffen', '1');
                 $this->SetTimerInterval('Start', self::START_WARTEN_MS);
             }
             return;
@@ -118,8 +119,14 @@ class Dimmgruppe extends IPSModule
             case 'Ruecksetzen':
                 $this->Ruecksetzen();
                 break;
+            case 'Startzustand': // Anstoß von außen, wirkt einmal je Start
+                if ($this->GetBuffer('StartOffen') != '1') {
+                    break;
+                }
+                // kein break
             case 'NachStart':
                 $this->SetTimerInterval('Start', 0);
+                $this->SetBuffer('StartOffen', '');
                 if ($this->GetStatus() == IS_ACTIVE) {
                     $this->SetBuffer('Leds', '');
                     $this->LampeGeaendert();

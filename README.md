@@ -8,7 +8,7 @@ Symcon-Modul für Licht mit KNX. Eine Instanz steuert eine Lampengruppe.
 - MDT-LEDs (Farbwert) und Jung-LEDs (je eine GA für Rot und Grün) zeigen den Zustand: grün = an, rot = aus. Bei Jung-LEDs darf Rot fehlen, dann leuchtet nur Grün, solange das Licht an ist.
 - Nachlauf 0: Der Präsenzmelder schaltet aus, sobald kein Melder mehr Präsenz meldet. Ohne Melder geht das Licht nie automatisch aus.
 - Nachlauf größer 0: Präsenz wird ignoriert. Das Licht geht nach dieser Zeit aus, sie beginnt bei jedem Einschalten einer Lampe neu.
-- Beim Symcon-Start liest das Modul Status und Melder und schaltet bei Nachlauf 0 aus, wenn Licht an ist und keine Präsenz gemeldet wird.
+- Nach dem Symcon-Start wartet das Modul auf den Anstoß `IPS_RequestAction(ID, "Startzustand", 0)` aus einem Skript, das vorher Status und Melder gelesen hat. Kommt er nicht, startet es nach 5 bis 6 Minuten selbst. Dann liest das Modul Status und Melder und schaltet bei Nachlauf 0 aus, wenn Licht an ist und keine Präsenz gemeldet wird.
 - Ein Melder schaltet nie ein.
 
 ## Dimmen
